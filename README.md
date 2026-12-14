@@ -2,7 +2,13 @@
 
 국토교통부 **아파트 매매 실거래가 자료**(공공데이터포털 오픈API)로 만든 정적 대시보드입니다. 시도를 골라 그 지역의 시군구·동·단지까지 들어가 볼 수 있습니다(서울이 기본).
 
-**사이트:** https://tanzanite9312-lang.github.io/seoul-apt-dashboard/
+**운영 저장소** [cspark32/projectfinancing](https://github.com/cspark32/projectfinancing) · 비공개 · 웹 배포 전
+
+**이전 기록** 2026-12-14 [원본 버전](https://github.com/tanzanite9312-lang/seoul-apt-dashboard/tree/e5f83174e0ee91b5b13ec47f7d02b1c056bbdd63)의 파일 320개를 그대로 보존했습니다. [migration-v1](https://github.com/cspark32/projectfinancing/tree/migration-v1)에서 최초 이전본을 확인할 수 있습니다.
+
+[갱신 키 등록](https://github.com/cspark32/projectfinancing/settings/secrets/actions) · [갱신 실행 및 이력](https://github.com/cspark32/projectfinancing/actions/workflows/refresh-data.yml)
+
+업무용 배포 시 HTML과 데이터 파일 모두에 로그인 제한을 적용하세요. Google Fonts와 OpenStreetMap 지도 타일 요청은 외부로 전송됩니다.
 
 ## 할 수 있는 것
 
