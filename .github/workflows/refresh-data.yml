@@ -1,0 +1,48 @@
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "17 21 3 * *"   # 매월 4일 06:17 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: rtms-${{ github.run_id }}
+          restore-keys: rtms-
+      - name: Check secret
+        env:
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+        run: |
+          if [ -z "$DATA_GO_KR_SERVICE_KEY" ]; then
+            echo "::error::Add the DATA_GO_KR_SERVICE_KEY repository secret to enable refreshes."
+            exit 1
+          fi
+      - name: Fetch raw trades
+        env:
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+        run: python scripts/fetch_trades.py
+      - name: Build data files
+        run: python scripts/build_data.py .cache data
+      - name: Geocode new complexes
+        env:
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+        run: |
+          if [ -n "$KAKAO_REST_API_KEY" ]; then python scripts/geocode.py || echo "::warning::Geocoding stopped early; trade data is still committed."; else echo "KAKAO_REST_API_KEY not set; skipping geocoding."; fi
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || { git commit -m "Refresh trade data"; git push; }
