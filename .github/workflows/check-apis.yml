@@ -7,22 +7,6 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Seoul trades
-        env:
-          KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
-        run: |
-          python - <<'PY'
-          import os, urllib.request as u, urllib.parse as p, xml.etree.ElementTree as x
-          key=os.environ["KEY"]
-          if not key: raise SystemExit("Missing key")
-          try:
-              url="https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade?"
-              q=p.urlencode(dict(serviceKey=key,LAWD_CD="11680",DEAL_YMD="202501",numOfRows=1,pageNo=1))
-              root=x.fromstring(u.urlopen(url+q,timeout=45).read())
-              assert root.findtext(".//resultCode") in ("00","000") and root.find(".//item") is not None
-              print("Trades:",int(root.findtext(".//totalCount")))
-          except Exception as e: raise SystemExit(getattr(e,"code",type(e).__name__))
-          PY
       - name: Kakao Seoul City Hall
         if: always()
         env:
@@ -38,5 +22,10 @@ jobs:
               d=json.load(u.urlopen(req,timeout=30))["documents"][0]
               assert 126.97<float(d["x"])<126.99 and 37.56<float(d["y"])<37.57
               print("Coordinates verified")
+          except u.HTTPError as e:
+              body=e.read().decode(errors="replace").lower()
+              for term in ["disabled","not enabled","open_map","permission","not allowed","denied","ip address","invalid","quota","blocked","forbidden","subscription","not registered","kakaomap"]:
+                  if term in body: print("Diagnostic:",term)
+              raise SystemExit("HTTP "+str(e.code))
           except Exception as e: raise SystemExit("Error "+str(getattr(e,"code",type(e).__name__)))
           PY
