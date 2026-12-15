@@ -1,0 +1,42 @@
+name: Verify dashboard APIs
+on:
+  push:
+    branches: [verify-apis-49531973972]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Seoul trades
+        env:
+          KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+        run: |
+          python - <<'PY'
+          import os, urllib.request as u, urllib.parse as p, xml.etree.ElementTree as x
+          key=os.environ["KEY"]
+          if not key: raise SystemExit("Missing key")
+          try:
+              url="https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade?"
+              q=p.urlencode(dict(serviceKey=key,LAWD_CD="11680",DEAL_YMD="202501",numOfRows=1,pageNo=1))
+              root=x.fromstring(u.urlopen(url+q,timeout=45).read())
+              assert root.findtext(".//resultCode") in ("00","000") and root.find(".//item") is not None
+              print("Trades:",int(root.findtext(".//totalCount")))
+          except Exception as e: raise SystemExit(getattr(e,"code",type(e).__name__))
+          PY
+      - name: Kakao Seoul City Hall
+        if: always()
+        env:
+          KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os, urllib.request as u, urllib.parse as p, json
+          key=os.environ["KEY"]
+          if not key: raise SystemExit("Missing key")
+          try:
+              url="https://dapi.kakao.com/v2/local/search/address.json?"+p.urlencode(dict(query="서울특별시 중구 세종대로 110"))
+              req=u.Request(url,headers={"Authorization":"KakaoAK "+key})
+              d=json.load(u.urlopen(req,timeout=30))["documents"][0]
+              assert 126.97<float(d["x"])<126.99 and 37.56<float(d["y"])<37.57
+              print("Coordinates verified")
+          except Exception as e: raise SystemExit("Error "+str(getattr(e,"code",type(e).__name__)))
+          PY
