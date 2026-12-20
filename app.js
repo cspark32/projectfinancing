@@ -2,7 +2,7 @@
   'use strict';
   const fmt = d3.format(',');
   const $ = (id) => document.getElementById(id);
-  const KEYS = ['sido', 'map', 'sort', 'high', 'bulk', 'deal', 'district', 'dong', 'complex', 'from', 'to', 'area_min', 'area_max', 'floor_min', 'floor_max', 'built_min', 'built_max', 'price_min', 'price_max'];
+  const KEYS = ['lon', 'lat', 'km', 'sido', 'map', 'sort', 'high', 'bulk', 'deal', 'district', 'dong', 'complex', 'from', 'to', 'area_min', 'area_max', 'floor_min', 'floor_max', 'built_min', 'built_max', 'price_min', 'price_max'];
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const motion = () => window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
   const byKo = (a, b) => a.localeCompare(b, 'ko');
@@ -14,7 +14,7 @@
   const U = () => (SIDO && SIDO.code === '11' ? '구' : '시군구');  // 서울은 '구', 그 밖은 '시군구'
   let state = {};
   const guCache = new Map();
-  const DETAIL_KEYS = ['sort', 'high', 'bulk', 'district', 'complex', 'from', 'to', 'area_min', 'area_max', 'floor_min', 'floor_max', 'built_min', 'built_max', 'price_min', 'price_max'];
+  const DETAIL_KEYS = ['km', 'sort', 'high', 'bulk', 'district', 'complex', 'from', 'to', 'area_min', 'area_max', 'floor_min', 'floor_max', 'built_min', 'built_max', 'price_min', 'price_max'];
   const needsDetail = () => DETAIL_KEYS.some((k) => state[k] !== undefined);
   let GEO = null;  // 법정동 경계 (서울만)
   let SGG = null;  // 시군구 경계 (법정동 경계가 없는 시도에서 씀)
@@ -40,6 +40,10 @@
     const q = new URLSearchParams(location.search);
     state = {};
     for (const k of KEYS) { const v = q.get(k); if (v !== null && v !== '') state[k] = v; }
+    if (!(Math.abs(+state.lon) <= 180 && Math.abs(+state.lat) < 90 && +state.km >= 0.1 && +state.km <= 500)) {
+      delete state.lon; delete state.lat; delete state.km;
+    }
+    picking(false);
   };
   const PLACE_KEYS = ['sido', 'district', 'dong', 'complex'];
   const writeUrl = (push) => {
@@ -82,16 +86,37 @@
   const num = (v) => (v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
   const between = (v, lo, hi) => (lo === null || v >= lo) && (hi === null || v <= hi);
   const dealOk = (r) => (state.deal === 'all' ? true : state.deal === 'direct' ? r.deal === '직거래' : r.deal !== '직거래');
+  const earthKm = 6371.0088;
+  const center = () => [+state.lon, +state.lat];
+  const clearRadius = { lon: null, lat: null, km: null };
+  const picking = (on) => {
+    $('pick').setAttribute('aria-pressed', String(on));
+    $('pick').textContent = on ? '지도 클릭 · 선택 취소' : '중심점 찍기';
+    $('map').classList.toggle('picking', on);
+  };
+  $('pick').onclick = () => {
+    if ($('km').reportValidity()) picking(!$('map').classList.contains('picking'));
+  };
+  $('km').onchange = () => {
+    if (!$('km').reportValidity()) $('km').value = state.km || 1;
+    else if (state.km) set({ km: $('km').valueAsNumber });
+  };
+  $('clear-radius').onclick = () => { picking(false); set(clearRadius); };
   const filtered = (ALL, p = state) => {
     let from = p.from || '', to = p.to || '';
     if (from && to && from > to) [from, to] = [to, from];
     const a0 = num(p.area_min), a1 = num(p.area_max), f0 = num(p.floor_min), f1 = num(p.floor_max);
     const b0 = num(p.built_min), b1 = num(p.built_max), p0 = num(p.price_min), p1 = num(p.price_max);
+    const origin = p.km && center();
+    const nearby = (r) => {
+      const xy = COORDS.get(r.code + '|' + r.dong + '|' + r.complex);
+      return xy && d3.geoDistance(origin, xy) * earthKm <= +p.km;
+    };
     return ALL.filter((r) => dealOk(r) && (p.bulk === '1' || !r.bulk) && (!p.district || r.district === p.district) && (!p.dong || r.dong === p.dong)
       && (!p.complex || r.complex === p.complex)
       && (!from || r.month >= from) && (!to || r.month <= to)
       && between(r.area, a0, a1) && between(r.floor, f0, f1) && between(r.built, b0, b1)
-      && between(r.price / 10000, p0, p1));
+      && between(r.price / 10000, p0, p1) && (!origin || nearby(r)));
   };
   const median = (rows, f) => d3.median(rows, f);
   const groupPpy = (rows, key) => d3.rollups(rows, (v) => ({ median_ppy: Math.round(median(v, (r) => r.ppy)), count: v.length }), key)
@@ -131,7 +156,7 @@
     $('filters').scrollIntoView({ behavior: motion() ? 'smooth' : 'auto', block: 'start' });
     setTimeout(() => { $('f-sido').focus(); try { $('f-sido').showPicker(); } catch (e) {} }, motion() ? 350 : 0);
   });
-  $('f-sido').addEventListener('change', (e) => set({ sido: e.target.value === '11' ? null : e.target.value, district: null, dong: null, complex: null }));
+  $('f-sido').addEventListener('change', (e) => set({ ...clearRadius, sido: e.target.value === '11' ? null : e.target.value, district: null, dong: null, complex: null }));
   $('f-district').addEventListener('change', (e) => set({ district: e.target.value, dong: null, complex: null }));
   $('f-dong').addEventListener('change', (e) => set({ dong: e.target.value, complex: null }));
   $('f-complex').addEventListener('change', (e) => set({ complex: e.target.value }));
@@ -145,7 +170,7 @@
     const t = inp.value.trim();
     set({ [inp.dataset.k]: t === '' || !Number.isFinite(Number(t)) ? null : Number(t) });
   }));
-  $('reset').addEventListener('click', () => { state = {}; writeUrl(); render(); });
+  $('reset').addEventListener('click', () => { picking(false); $('km').value = 1; state = {}; writeUrl(); render(); });
 
   const flash = (text) => { const m = $('msg'); m.textContent = text; m.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(() => { m.hidden = true; }, 2500); };
   $('copy-link').addEventListener('click', async () => {
@@ -459,6 +484,7 @@
   const renderActive = () => {
     const chips = [];
     const add = (text, patch) => chips.push([text, patch]);
+    if (state.km) add('반경 ' + state.km + 'km', clearRadius);
     if (state.district) add(state.district, { district: null, dong: null, complex: null });
     if (state.dong) add(state.dong, { dong: null, complex: null });
     if (state.complex) add(state.complex, { complex: null });
@@ -621,6 +647,7 @@
       g.append('g').attr('class', 'map-label gu').selectAll('text').data(labels).join('text')
         .attr('x', (d) => d.xy[0]).attr('y', (d) => d.xy[1]).text((d) => d.t);
     }
+    let updatePin;
     const pts = (points || []).filter((p) => p.xy);
     if (points) {
       svg.classed('has-points', true);
@@ -643,6 +670,7 @@
         g.attr('transform', t);
         circles.attr('r', (p) => Math.max(2.5, r(p.n)) / Math.sqrt(t.k));
         label.attr('font-size', 12 / t.k).attr('dy', (p) => -(Math.max(2.5, r(p.n)) / Math.sqrt(t.k) + 4) / t.k);
+        if (updatePin) updatePin(t);
         drawTiles(tiles, proj, t, W, H);
       };
       const zoom = d3.zoom().scaleExtent([1, 32]).translateExtent([[-W, -H], [2 * W, 2 * H]])
@@ -670,6 +698,30 @@
       attr.append(a, document.createTextNode(' 기여자'));
       el.append(ctl);
       if (TILES) el.append(attr);
+    }
+    svg.on('click.radius', (ev) => {
+      if (!el.classList.contains('picking')) return;
+      ev.stopPropagation();
+      if (!$('km').reportValidity()) return;
+      const xy = d3.zoomTransform(svg.node()).invert(d3.pointer(ev, svg.node()));
+      const [lon, lat] = proj.invert(xy);
+      hideTip();
+      picking(false);
+      set({ lon: lon.toFixed(6), lat: lat.toFixed(6), km: $('km').valueAsNumber });
+    }, true);
+    if (state.km) {
+      const overlay = g.append('g').attr('pointer-events', 'none');
+      const ring = d3.geoCircle().center(center()).radius(+state.km / earthKm * 180 / Math.PI)();
+      overlay.append('path').attr('d', path(ring)).attr('fill', '#ff672010')
+        .attr('stroke', '#eb541d').attr('stroke-width', 2).attr('vector-effect', 'non-scaling-stroke');
+      const pin = svg.append('circle').attr('r', 5).attr('fill', '#eb541d').attr('stroke', 'white')
+        .attr('stroke-width', 2).attr('pointer-events', 'none');
+      const position = (t) => {
+        const [x, y] = t.apply(proj(center()));
+        pin.attr('cx', x).attr('cy', y);
+      };
+      position(d3.zoomTransform(svg.node()));
+      updatePin = position;
     }
     const miss = points ? points.length - pts.length : 0;
     $('map-sub').textContent = points
@@ -806,6 +858,12 @@
       const v = SUMMARY.variants[state.deal === 'all' ? 'all' : state.deal === 'direct' ? 'direct' : 'brokered'];
       view = v || computeView([]);
     }
+    $('pick').disabled = !COORDS.size;
+    $('clear-radius').hidden = !state.km;
+    if (state.km) $('km').value = state.km;
+    const k = view.kpi;
+    $('radius-info').textContent = !COORDS.size ? '단지 좌표 없음' : !state.km ? '' :
+      `선택 지역 내 ${fmt(k.count)}건` + (k.count ? ` · 중위가 ${k.median_eok.toFixed(2)}억 · 3.3㎡당 중위가 ${fmt(k.median_ppy)}만원` : '') + ' · 좌표 없는 단지 제외';
     renderControls(inD);
     renderKpis(view.kpi, view.index);
     drawHeroStat(view.index);

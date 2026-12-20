@@ -119,6 +119,12 @@
         <button type="button" class="pill" data-map="hs">신고가 비중</button>
       </div>
     </div>
+    <div class="radius-tools">
+      <button class="pill" id="pick" aria-pressed="false">중심점 찍기</button>
+      <label>반경 <input type="number" id="km" min="0.1" max="500" step="any" value="1" required> km</label>
+      <button class="pill" id="clear-radius" hidden>반경 해제</button>
+      <strong id="radius-info" aria-live="polite"></strong>
+    </div>
     <p class="sub" id="map-sub">지금 걸린 조건 기준 · 동을 누르면 그 동으로 좁혀집니다 · 구를 고르면 그 구로 확대됩니다</p>
     <div class="map-wrap">
       <nav class="map-crumbs" id="map-crumbs" aria-label="지금 보고 있는 지역"></nav>

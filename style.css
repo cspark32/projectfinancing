@@ -205,3 +205,8 @@ body.busy .kpis, body.busy .charts, body.busy #trades-card { opacity: .55; trans
 .map-legend .lg-na span { width: 14px; height: 10px; background: var(--track); display: inline-block; }
 .map-legend .lg-pt span { width: 10px; height: 10px; border-radius: 50%; background: var(--accent2); border: 1px solid var(--panel); box-shadow: 0 0 0 1px var(--line); }
 .map-legend .lg-pt-na span { background: color-mix(in srgb, var(--muted) 45%, var(--panel)); }
+
+.radius-tools { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0; font-size:13px; }
+.radius-tools input { width:76px; padding:5px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
+.radius-tools .pill { padding:6px 12px; }
+#map.picking svg, #map.picking svg * { cursor:crosshair; }
