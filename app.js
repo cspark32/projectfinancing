@@ -89,14 +89,31 @@
   const earthKm = 6371.0088;
   const center = () => [+state.lon, +state.lat];
   const clearRadius = { lon: null, lat: null, km: null };
+  const pickButtons = [$('pick'), $('map-pick')];
   const picking = (on) => {
-    $('pick').setAttribute('aria-pressed', String(on));
-    $('pick').textContent = on ? '지도 클릭 · 선택 취소' : '중심점 찍기';
+    const label = on ? '선택 취소' : state.km ? '중심점 변경' : '중심점 찍기';
+    for (const button of pickButtons) {
+      button.setAttribute('aria-pressed', String(on));
+      button.disabled = !COORDS?.size;
+      (button.querySelector('span') || button).textContent = label;
+    }
     $('map').classList.toggle('picking', on);
+    $('map-sub').textContent = on ? '지도에서 원하는 지점을 눌러 주세요. 선택을 취소하려면 버튼을 다시 누르거나 Esc를 누르세요.' : mapHelp;
   };
-  $('pick').onclick = () => {
-    if ($('km').reportValidity()) picking(!$('map').classList.contains('picking'));
-  };
+  let mapHelp = '';
+  for (const button of pickButtons) {
+    button.onclick = () => {
+      if ($('map').classList.contains('picking')) picking(false);
+      else if ($('km').reportValidity()) picking(true);
+    };
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('map').classList.contains('picking')) {
+      e.preventDefault();
+      e.stopPropagation();
+      picking(false);
+    }
+  }, true);
   $('km').onchange = () => {
     if (!$('km').reportValidity()) $('km').value = state.km || 1;
     else if (state.km) set({ km: $('km').valueAsNumber });
@@ -724,10 +741,11 @@
       updatePin = position;
     }
     const miss = points ? points.length - pts.length : 0;
-    $('map-sub').textContent = points
+    mapHelp = points
       ? `지금 걸린 조건 기준 · 원 하나가 단지(크기 = 거래 건수${metric === 'n' ? '' : `, 색 = 단지 ${M.label}, 거래 3건 미만은 회색`}) · 원을 누르면 단지 상세 · +/− 버튼, Ctrl+휠, 두 손가락으로 확대하고 끌어서 이동` + (miss ? ` · 좌표 없는 단지 ${fmt(miss)}곳 빠짐` : '')
       : dongMode ? `지금 걸린 조건 기준 · 동을 누르면 그 동으로 좁혀집니다 · ${U()}를 고르면 그 ${U()}로 확대되고 단지가 원으로 표시됩니다`
         : `지금 걸린 조건 기준 · ${U()}를 누르면 그 ${U()}로 확대되고 단지가 원으로 표시됩니다`;
+    picking(el.classList.contains('picking'));
     const lg = $('map-legend');
     lg.replaceChildren();
     if (vals.length && !(points && metric === 'n')) { // 단지 원 + 거래 건수일 때는 원 크기가 곧 범례
@@ -858,7 +876,6 @@
       const v = SUMMARY.variants[state.deal === 'all' ? 'all' : state.deal === 'direct' ? 'direct' : 'brokered'];
       view = v || computeView([]);
     }
-    $('pick').disabled = !COORDS.size;
     $('clear-radius').hidden = !state.km;
     if (state.km) $('km').value = state.km;
     const k = view.kpi;

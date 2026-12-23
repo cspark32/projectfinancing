@@ -210,3 +210,16 @@ body.busy .kpis, body.busy .charts, body.busy #trades-card { opacity: .55; trans
 .radius-tools input { width:76px; padding:5px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
 .radius-tools .pill { padding:6px 12px; }
 #map.picking svg, #map.picking svg * { cursor:crosshair; }
+.map-stage { position: relative; }
+#map-pick {
+  position: absolute; left: 10px; bottom: 18px; z-index: 2;
+  display: flex; align-items: center; gap: 7px; min-height: 44px;
+  padding: 0 15px; border: 2px solid white; border-radius: 24px;
+  background: #174d89; color: white; box-shadow: 0 2px 10px #10294740;
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+#map-pick:hover { background: #103867; }
+#map-pick[aria-pressed="true"] { background: #aa3d12; }
+#map-pick[aria-pressed="true"] svg { display: none; }
+#map-pick[aria-pressed="true"]::before { content: '×'; font-size: 20px; }
+#map-pick:disabled { opacity: .55; cursor: default; }
